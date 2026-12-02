@@ -1,0 +1,200 @@
+[
+  {
+    "id": 1,
+    "group": "Strategy & positioning",
+    "title": "Finalize positioning and messaging",
+    "status": "Done",
+    "owner": "Maya",
+    "priority": "High",
+    "effort": 5,
+    "start": -30,
+    "due": -14
+  },
+  {
+    "id": 2,
+    "group": "Strategy & positioning",
+    "title": "Competitive pricing analysis",
+    "status": "Done",
+    "owner": "Lucas",
+    "priority": "Medium",
+    "effort": 3,
+    "start": -28,
+    "due": -10
+  },
+  {
+    "id": 3,
+    "group": "Strategy & positioning",
+    "title": "Define launch tiers and success metrics",
+    "status": "In review",
+    "owner": "Maya",
+    "priority": "High",
+    "effort": 3,
+    "start": -7,
+    "due": 3
+  },
+  {
+    "id": 4,
+    "group": "Strategy & positioning",
+    "title": "Analyst briefing deck",
+    "status": "Working on it",
+    "owner": "Hana",
+    "priority": "Medium",
+    "effort": 2,
+    "start": -5,
+    "due": 6
+  },
+  {
+    "id": 5,
+    "group": "Product readiness",
+    "title": "Feature freeze for v4.0",
+    "status": "Done",
+    "owner": "Daniel",
+    "priority": "Critical",
+    "effort": 8,
+    "start": -21,
+    "due": -7
+  },
+  {
+    "id": 6,
+    "group": "Product readiness",
+    "title": "Fix P1 bugs from beta",
+    "status": "Stuck",
+    "owner": "Daniel",
+    "priority": "Critical",
+    "effort": 8,
+    "start": -12,
+    "due": -2
+  },
+  {
+    "id": 7,
+    "group": "Product readiness",
+    "title": "Onboarding flow redesign",
+    "status": "Working on it",
+    "owner": "Priya",
+    "priority": "High",
+    "effort": 5,
+    "start": -10,
+    "due": 4
+  },
+  {
+    "id": 8,
+    "group": "Product readiness",
+    "title": "Load test billing service",
+    "status": "Working on it",
+    "owner": "Daniel",
+    "priority": "High",
+    "effort": 3,
+    "start": -4,
+    "due": 5
+  },
+  {
+    "id": 9,
+    "group": "Product readiness",
+    "title": "Release notes and changelog",
+    "status": "Not started",
+    "owner": "Hana",
+    "priority": "Medium",
+    "effort": 2,
+    "start": 2,
+    "due": 12
+  },
+  {
+    "id": 10,
+    "group": "Marketing & launch assets",
+    "title": "Launch landing page",
+    "status": "In review",
+    "owner": "Priya",
+    "priority": "High",
+    "effort": 5,
+    "start": -9,
+    "due": 2
+  },
+  {
+    "id": 11,
+    "group": "Marketing & launch assets",
+    "title": "Product demo video",
+    "status": "Stuck",
+    "owner": "Hana",
+    "priority": "High",
+    "effort": 5,
+    "start": -14,
+    "due": -3
+  },
+  {
+    "id": 12,
+    "group": "Marketing & launch assets",
+    "title": "Email campaign sequence",
+    "status": "Not started",
+    "owner": "Maya",
+    "priority": "Medium",
+    "effort": 3,
+    "start": 1,
+    "due": 10
+  },
+  {
+    "id": 13,
+    "group": "Marketing & launch assets",
+    "title": "Social media calendar",
+    "status": "Working on it",
+    "owner": "Hana",
+    "priority": "Low",
+    "effort": 1,
+    "start": -2,
+    "due": 9
+  },
+  {
+    "id": 14,
+    "group": "Marketing & launch assets",
+    "title": "Press release draft",
+    "status": "Not started",
+    "owner": "Maya",
+    "priority": "Medium",
+    "effort": 2,
+    "start": 3,
+    "due": 14
+  },
+  {
+    "id": 15,
+    "group": "Sales & GTM enablement",
+    "title": "Sales battlecards",
+    "status": "Working on it",
+    "owner": "Lucas",
+    "priority": "High",
+    "effort": 3,
+    "start": -8,
+    "due": -1
+  },
+  {
+    "id": 16,
+    "group": "Sales & GTM enablement",
+    "title": "Customer FAQ and support macros",
+    "status": "In review",
+    "owner": "Priya",
+    "priority": "Low",
+    "effort": 2,
+    "start": -6,
+    "due": 3
+  },
+  {
+    "id": 17,
+    "group": "Sales & GTM enablement",
+    "title": "Partner enablement webinar",
+    "status": "Not started",
+    "owner": "Lucas",
+    "priority": "Medium",
+    "effort": 3,
+    "start": 5,
+    "due": 18
+  },
+  {
+    "id": 18,
+    "group": "Sales & GTM enablement",
+    "title": "Launch-day war room plan",
+    "status": "Not started",
+    "owner": "Daniel",
+    "priority": "Critical",
+    "effort": 2,
+    "start": 8,
+    "due": 21
+  }
+]

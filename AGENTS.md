@@ -1,0 +1,1 @@
+Read README.md, SECURITY.md and docs/STATE.md. Keep sample data and private workspace data separate. Test permission and review changes with independent identities. Never check in databases, secrets or real user records. Vercel ships static files only. Use the Django migration workflow for schema changes.

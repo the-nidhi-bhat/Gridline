@@ -1,0 +1,35 @@
+import os
+from pathlib import Path
+from django.core.management.utils import get_random_secret_key
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+PRODUCTION = os.getenv('GRIDLINE_PRODUCTION') == '1'
+DEBUG = False
+if PRODUCTION:
+    SECRET_KEY = os.environ['SECRET_KEY']
+    ALLOWED_HOSTS = os.environ['ALLOWED_HOSTS'].split(',')
+else:
+    key = BASE_DIR / '.local-key'
+    if not key.exists():
+        try:
+            with key.open('x') as target:
+                target.write(get_random_secret_key())
+        except FileExistsError:
+            pass
+    SECRET_KEY = key.read_text()
+    ALLOWED_HOSTS = ['localhost', '127.0.0.1', 'testserver']
+INSTALLED_APPS = ['django.contrib.auth','django.contrib.contenttypes','django.contrib.sessions','teamwork']
+MIDDLEWARE = ['django.middleware.security.SecurityMiddleware','whitenoise.middleware.WhiteNoiseMiddleware','django.contrib.sessions.middleware.SessionMiddleware','django.middleware.common.CommonMiddleware','django.middleware.csrf.CsrfViewMiddleware','django.contrib.auth.middleware.AuthenticationMiddleware','django.middleware.clickjacking.XFrameOptionsMiddleware']
+ROOT_URLCONF = 'gridconfig.urls'
+TEMPLATES = [{'BACKEND':'django.template.backends.django.DjangoTemplates','DIRS':[BASE_DIR/'templates'],'APP_DIRS':True,'OPTIONS':{'context_processors':['django.template.context_processors.request','django.contrib.auth.context_processors.auth','django.template.context_processors.csrf']}}]
+DATABASES = {'default':{'ENGINE':'django.db.backends.sqlite3','NAME':os.getenv('GRIDLINE_DB',str(BASE_DIR/'gridline.sqlite3')),'OPTIONS':{'transaction_mode':'IMMEDIATE','timeout':10}}}
+WHITENOISE_ROOT = BASE_DIR/'public'
+DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
+USE_TZ = True
+TIME_ZONE = 'Asia/Kolkata'
+SESSION_COOKIE_SECURE = CSRF_COOKIE_SECURE = SECURE_SSL_REDIRECT = PRODUCTION
+SECURE_HSTS_SECONDS = 86400 if PRODUCTION else 0
+SESSION_COOKIE_AGE = 604800
+AUTH_PASSWORD_VALIDATORS = [{'NAME':'django.contrib.auth.password_validation.MinimumLengthValidator','OPTIONS':{'min_length':12}},{'NAME':'django.contrib.auth.password_validation.CommonPasswordValidator'}]
+
+STATIC_URL = '/static/'
