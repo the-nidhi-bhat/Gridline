@@ -4,20 +4,59 @@
   "buildCommand": "",
   "outputDirectory": "public",
   "rewrites": [
-    { "source": "/workspace/:path*", "destination": "/preview.html" },
-    { "source": "/app", "destination": "/index.html" }
+    {
+      "source": "/workspace/",
+      "destination": "/api/"
+    },
+    {
+      "source": "/jobs/overdue/",
+      "destination": "/api/"
+    },
+    {
+      "source": "/account/",
+      "destination": "/api/"
+    },
+    {
+      "source": "/auth/:path*/",
+      "destination": "/api/"
+    },
+    {
+      "source": "/app/",
+      "destination": "/index.html"
+    }
   ],
   "headers": [
     {
       "source": "/(.*)",
       "headers": [
-        { "key": "X-Content-Type-Options", "value": "nosniff" },
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
         {
           "key": "Referrer-Policy",
           "value": "strict-origin-when-cross-origin"
         },
-        { "key": "X-Frame-Options", "value": "DENY" }
+        {
+          "key": "X-Frame-Options",
+          "value": "DENY"
+        }
       ]
     }
+  ],
+  "functions": {
+    "api/index.py": {
+      "includeFiles": "templates/**"
+    }
+  },
+  "trailingSlash": true,
+  "crons": [
+    {
+      "path": "/jobs/overdue/",
+      "schedule": "0 0 * * *"
+    }
+  ],
+  "regions": [
+    "sin1"
   ]
 }

@@ -8,3 +8,8 @@ __pycache__/
 staticfiles/
 
 .vercel
+.env.*
+!.env.example
+client_secret*.json
+*.pem
+*.key

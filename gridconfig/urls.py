@@ -6,4 +6,8 @@ from teamwork.views import workspace
 def home(request):
     return FileResponse(open(settings.BASE_DIR / 'public' / 'index.html','rb'), content_type='text/html')
 
-urlpatterns = [path('',home),path('app',home),path('workspace/',workspace)]
+from teamwork.digest import scheduled_digest
+from teamwork.account import account
+from teamwork import google_auth
+
+urlpatterns = [path("jobs/overdue/",scheduled_digest),path("account/",account),path("auth/google/",google_auth.begin),path("auth/google/callback/",google_auth.callback,name="google_callback"),path('',home),path('app',home),path('workspace/',workspace)]

@@ -13,7 +13,7 @@
   <body>
     <header>
       <a class="brand" href="/"><img src="/mark.svg" alt="" />GRIDLINE</a>
-      <nav><a href="#views">Views</a><a href="#features">Features</a></nav>
+      <nav><a href="#views">Views</a><a href="#features">Features</a><a href="#solutions">Solutions</a><a href="#resources">Resources</a></nav>
       <button id="theme">Theme</button
       ><a class="button" id="signin" href="/workspace/">Sign in ↗</a>
     </header>
@@ -53,6 +53,19 @@
         <div class="eyebrow">BOARD VIEWS</div>
         <h2>One board, four ways to see it.</h2>
         <div class="cards" id="cards"></div>
+      </section>
+      <section class="launch-guide" id="solutions">
+        <div class="eyebrow">SOLUTIONS</div><h2>Everything a launch team checks each morning.</h2>
+        <div class="solution-grid">
+          <article><h3>Community organizers</h3><p>Assign an event deliverable to its owner, agree on acceptance criteria, and review the submitted work.</p></article>
+          <article><h3>Hackathon teams</h3><p>Track a blocked integration or a pitch revision alongside the teammate responsible for the next step.</p></article>
+          <article><h3>Project leads</h3><p>Delegate work, follow overdue assignments in your inbox, and sign off on a specific submission.</p></article>
+        </div><a class="button primary" href="/workspace/">Create your workspace</a>
+      </section>
+      <section class="launch-guide" id="resources"><h2>Workspace guide</h2>
+        <details><summary>How do I invite someone?</summary><p>Open your workspace and create a single-use invitation. Share the token privately. The recipient signs in and enters it under Join. Tokens expire after 48 hours.</p></details>
+        <details><summary>Who can see my tasks?</summary><p>The workspace owner can see workspace assignments. Members see assignments they own or review. Personal tasks on the Account page are private to their creator.</p></details>
+        <details><summary>Where is my data stored?</summary><p>Private workspace records are stored in PostgreSQL. The public demo uses fictional tasks and stores edits in the current browser tab.</p></details>
       </section>
     </main>
     <footer>

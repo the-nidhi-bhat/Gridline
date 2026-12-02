@@ -1,4 +1,10 @@
-*
-!public
-!public/**
-!vercel.json
+.venv
+.git
+.local-key
+.env*
+*.sqlite3*
+**/__pycache__/**
+.github
+docs
+teamwork/browser_checks.py
+teamwork/tests.py

@@ -1,12 +1,14 @@
 import hashlib
 import secrets
 from datetime import date, timedelta
+from django.conf import settings
 from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.models import User
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction, IntegrityError
-from django.http import HttpResponseBadRequest
+from django.http import HttpResponse
+from .throttle import allowed
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
@@ -38,8 +40,14 @@ def workspace(request):
         tasks = tasks.filter(Q(owner_id=user.pk) | Q(reviewer_id=user.pk))
     if request.method == 'POST':
         action = request.POST.get('action')
+        if action in ("register","login","join") and not allowed(request):
+            return HttpResponse("Too many attempts. Try again in ten minutes.", status=429, headers={"Retry-After":"600"})
         try:
             with transaction.atomic():
+                if ws and action in ('invite','revoke','transfer','delegate','assign','approve','changes','submit','progress'):
+                    current = Workspace.objects.select_for_update().get(pk=ws.pk)
+                    if current.owner_id != ws.owner_id:
+                        raise PermissionDenied
                 if action in ('register','login'):
                     name = field(request,'username',100)
                     password = field(request,'password',512)
@@ -62,7 +70,7 @@ def workspace(request):
                     request.session['workspace'] = get_object_or_404(memberships,workspace_id=request.POST['workspace']).workspace_id
                 elif action == 'join':
                     digest = hashlib.sha256(field(request,'token',100).encode()).hexdigest()
-                    invite = get_object_or_404(Invite,digest=digest,used=False,expires__gt=timezone.now())
+                    invite = get_object_or_404(Invite.objects.select_for_update(),digest=digest,used=False,expires__gt=timezone.now())
                     Membership.objects.create(workspace=invite.workspace,user=user)
                     invite.used = True
                     invite.save(update_fields=['used'])
@@ -72,6 +80,18 @@ def workspace(request):
                 elif action == 'invite' and admin:
                     link = secrets.token_urlsafe(32)
                     Invite.objects.create(workspace=ws,digest=hashlib.sha256(link.encode()).hexdigest(),expires=timezone.now()+timedelta(days=2))
+                elif action == 'revoke' and admin:
+                    get_object_or_404(Invite.objects.select_for_update(),workspace=ws,pk=request.POST['invite'],used=False)
+                    Invite.objects.filter(workspace=ws,pk=request.POST['invite']).update(used=True)
+                elif action == 'transfer' and admin:
+                    locked = get_object_or_404(Workspace.objects.select_for_update(),pk=ws.pk,owner=user)
+                    target = get_object_or_404(members,user_id=request.POST['member'])
+                    if request.POST.get('confirmation') != ws.name or target.user_id == user.pk:
+                        raise ValueError('Confirm workspace name')
+                    locked.owner = target.user
+                    locked.save(update_fields=['owner'])
+                    target.lead = None
+                    target.save(update_fields=['lead'])
                 elif action == 'delegate' and admin:
                     member = get_object_or_404(members,user_id=request.POST['member'])
                     lead = get_object_or_404(members,user_id=request.POST['lead'])
@@ -86,7 +106,7 @@ def workspace(request):
                     task = Task.objects.create(workspace=ws,owner=target.user,reviewer=user,title=field(request,'title',200),criteria=field(request,'criteria',2000),due=date.fromisoformat(request.POST['due']))
                     Notice.objects.create(workspace=ws,user=target.user,message='Assigned: '+task.title)
                 elif action in ('progress','submit','approve','changes'):
-                    task = get_object_or_404(tasks,pk=request.POST['task'])
+                    task = get_object_or_404(tasks.select_for_update(),pk=request.POST['task'])
                     if action in ('progress','submit'):
                         if task.owner_id != user.pk or task.status in STATUS[3:]:
                             raise PermissionDenied
@@ -118,9 +138,10 @@ def workspace(request):
         except (ValueError,KeyError,ValidationError,IntegrityError):
             error = 'Check the submitted fields. Names must be unique and passwords at least 12 characters.'
     notices = Notice.objects.filter(workspace=ws,user_id=user.pk).order_by('-pk')[:20]
+    tasks = tasks.prefetch_related("submission_set__review")
     today = timezone.localdate()
     live_rows = [dict(id=t.pk, title=t.title, owner=t.owner.username, status=t.status,
                       group=ws.name, priority=t.priority, effort=t.effort,
                       start=(t.due-today).days, due=(t.due-today).days) for t in tasks]
-    return render(request,'workspace.html',dict(live_rows=live_rows,ws=ws,admin=admin,members=members,scope=scope,tasks=tasks,memberships=memberships,notices=notices,error=error,token=link,statuses=STATUS[:3]))
+    return render(request,'workspace.html',dict(active_invites=Invite.objects.filter(workspace=ws,used=False,expires__gt=timezone.now()).order_by("-pk") if admin else [],google_enabled=settings.GOOGLE_ENABLED,live_rows=live_rows,ws=ws,admin=admin,members=members,scope=scope,tasks=tasks,memberships=memberships,notices=notices,error=error,token=link,statuses=STATUS[:3]))
 

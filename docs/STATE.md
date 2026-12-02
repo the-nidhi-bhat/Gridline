@@ -1,16 +1,16 @@
 # Release decision
 
-**Internal development.** Fresh implementation from an empty Git repository. The earlier historical checkpoint was unavailable. The new application uses Django authentication and relational migrations with SQLite. No previously managed authentication or database was available to extend.
+**Internal development.** Fresh implementation from an empty Git repository. The earlier historical checkpoint was unavailable. The application uses Django authentication, SQLite for local development and PostgreSQL in production. No previously managed authentication or database was available to extend.
 
 | Area              | Current evidence and limits                                                                                                                                                                  |
 | ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Collaboration     | Django integration coverage for five accounts, one-use invites, scoped task visibility, assignment, review, stale submission handling and persisted notifications.                           |
 | Public demo       | Separate static board, four views, search, status editor, session-local storage and theme control.                                                                                           |
 | Private work      | Database-backed workspace board, team delegation, task progress, evidence, versioned decisions and inbox. Updates from other sessions appear on refresh.                                     |
-| Deployment        | Vercel Hobby hosts public assets. The private application requires a persistent database and a separately configured HTTPS runtime.                                                          |
-| Account lifecycle | Username/password and database sessions. Email verification, recovery, MFA, identity-bound invites, device revocation and account export/deletion remain open.                               |
-| Permissions       | Owner, scoped lead and member workflows exist. Admin, viewer, guest, ownership transfer, member removal and audit history remain open.                                                       |
-| Product depth     | Full projects, events, community/hackathon modules, scheduled digest, real AI, attachments, localized interfaces and integrations remain open. The planning preview uses deterministic text. |
+| Deployment        | Vercel Hobby serves the public board and private Django application. Neon Free stores production records.                                                          |
+| Account lifecycle | Username/password and database sessions. Email verification, recovery, MFA, identity-bound invites, per-device revocation and account deletion remain open.                               |
+| Permissions       | Owner, scoped lead and member workflows exist. Admin, viewer, guest, member removal and audit history remain open.                                                       |
+| Product depth     | Full projects, events, community/hackathon modules, real AI, attachments, localized interfaces and integrations remain open. The planning preview uses deterministic text. |
 | Assurance         | No production security certification, accessibility audit, cross-browser certification, production load measurements, disaster-recovery validation or production acceptance.                 |
 
 The private application is intended for controlled testing. Broader release requires identity lifecycle, abuse protection, operational hardening and independent verification. No percentage score has been established.
@@ -21,4 +21,12 @@ The private application is intended for controlled testing. Broader release requ
 - Headless Microsoft Edge passed the five-context workflow in 36.338 seconds, including a 390px member viewport, delegated assignments, a blocker, changes requested, resubmission, approval, and all four private board views.
 - Initial schema migrations applied successfully. Django system checks and the public JavaScript syntax check passed.
 - The hosted landing page returned HTTP 200 and its seed endpoint returned 18 records.
-- Browser tests ran locally against an isolated test database. The public deployment does not host private accounts or a database.
+- Browser tests ran locally against an isolated test database. The subsequent hosted authentication check exercised registration, sign-out, sign-in and refresh against Neon.
+
+## Hosted collaboration checkpoint
+
+Five synthetic identities in independent Microsoft Edge contexts completed the live owner → lead → member review flow on Neon PostgreSQL. The check included invitation redemption, blocker reporting, requested changes, resubmission, approval, authenticated refresh, four board views, a profile save, and sign-out. One member used a 390px viewport. The test created synthetic accounts and sample work in the hosted database.
+
+Local regression tests also exercise password rotation invalidating other sessions, shared authentication throttling, private personal tasks, scoped export, invitation revocation, ownership transfer and idempotent overdue notices. The Vercel daily schedule requests midnight UTC (08:00 Singapore); actual trigger time and delivery on a scheduled run are unverified. The Google provider integration awaits owner-issued OAuth credentials. Google consent and live callback remain unverified.
+
+Remaining release gates include a production recovery drill, an independent security and accessibility assessment, email delivery and recovery, MFA, complete roles, identity-bound invitations, and substantial specialized modules from the full specification. Account registration currently permits creation of an independent workspace; joining someone else's workspace requires an invitation.

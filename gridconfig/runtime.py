@@ -3,11 +3,11 @@ from pathlib import Path
 from django.core.management.utils import get_random_secret_key
 
 BASE_DIR = Path(__file__).resolve().parent.parent
-PRODUCTION = os.getenv('GRIDLINE_PRODUCTION') == '1'
+PRODUCTION = os.getenv('GRIDLINE_PRODUCTION') == '1' or os.getenv('VERCEL') == '1'
 DEBUG = False
 if PRODUCTION:
     SECRET_KEY = os.environ['SECRET_KEY']
-    ALLOWED_HOSTS = os.environ['ALLOWED_HOSTS'].split(',')
+    ALLOWED_HOSTS = os.getenv('ALLOWED_HOSTS', 'gridline-team-workspace.vercel.app').split(',') + [h for h in [os.getenv('VERCEL_URL')] if h]
 else:
     key = BASE_DIR / '.local-key'
     if not key.exists():
@@ -33,3 +33,13 @@ SESSION_COOKIE_AGE = 604800
 AUTH_PASSWORD_VALIDATORS = [{'NAME':'django.contrib.auth.password_validation.MinimumLengthValidator','OPTIONS':{'min_length':12}},{'NAME':'django.contrib.auth.password_validation.CommonPasswordValidator'}]
 
 STATIC_URL = '/static/'
+
+import dj_database_url
+if PRODUCTION or os.getenv('DATABASE_URL'):
+    DATABASES = {'default': dj_database_url.parse(os.environ['DATABASE_URL'], conn_max_age=0, ssl_require=True)}
+    DATABASES['default']['DISABLE_SERVER_SIDE_CURSORS'] = True
+if os.getenv('VERCEL'):
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+GOOGLE_CLIENT_ID = os.getenv('GOOGLE_CLIENT_ID', '')
+GOOGLE_CLIENT_SECRET = os.getenv('GOOGLE_CLIENT_SECRET', '')
+GOOGLE_ENABLED = bool(GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET)

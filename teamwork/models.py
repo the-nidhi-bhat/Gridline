@@ -58,3 +58,30 @@ class Notice(models.Model):
     message = models.CharField(max_length=300)
     read = models.BooleanField(default=False)
 
+class GoogleIdentity(models.Model):
+    subject = models.CharField(max_length=255, unique=True)
+    user = models.OneToOneField(User, null=True, on_delete=models.CASCADE)
+class AuthWindow(models.Model):
+    key = models.CharField(max_length=64, primary_key=True)
+    started = models.DateTimeField()
+    attempts = models.PositiveIntegerField(default=0)
+
+
+class Profile(models.Model):
+    user = models.OneToOneField(User, on_delete=models.CASCADE)
+    designation = models.CharField(max_length=100, blank=True)
+    bio = models.TextField(blank=True)
+    timezone = models.CharField(max_length=64, default="Asia/Kolkata")
+class DigestReceipt(models.Model):
+    workspace = models.ForeignKey(Workspace, on_delete=models.CASCADE)
+    user = models.ForeignKey(User, on_delete=models.CASCADE)
+    day = models.DateField()
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["workspace","user","day"], name="unique_daily_overdue_digest")]
+
+
+class PersonalTask(models.Model):
+    owner = models.ForeignKey(User, on_delete=models.CASCADE)
+    title = models.CharField(max_length=200)
+    done = models.BooleanField(default=False)

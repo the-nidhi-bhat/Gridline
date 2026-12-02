@@ -4,7 +4,7 @@ Run the week from one grid.
 
 [Hosted demo](https://gridline-team-workspace.vercel.app) · [Release status](docs/STATE.md)
 
-The public board contains 18 fictional launch tasks. It keeps edits in the current browser tab for up to 24 hours. The separate Django application uses database-backed accounts, sessions, private workspaces, single-use invitations, assignments, evidence and reviews. The Vercel deployment serves only the public directory.
+The public board contains 18 fictional launch tasks. It keeps edits in the current browser tab for up to 24 hours. The separate Django application uses database-backed accounts, sessions, private workspaces, single-use invitations, assignments, evidence and reviews. The live workspace runs Django on Vercel and stores private records in Neon PostgreSQL. See [deployment and Google sign-in](docs/DEPLOYMENT.md).
 
 ## Run the full application on Windows
 

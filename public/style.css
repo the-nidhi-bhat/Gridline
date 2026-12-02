@@ -358,3 +358,21 @@ footer {
     gap: 12px;
   }
 }
+@media (prefers-reduced-motion: no-preference) {
+  .hero h1, .hero .actions, .work > h2 { animation: grid-enter 320ms ease-out both; }
+  .hero .actions { animation-delay: 50ms; }
+  button, .button { transition: background-color 120ms ease, border-color 120ms ease; }
+  @keyframes grid-enter {
+    from { opacity: .7; transform: translateY(5px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+}
+.work .panel:has(input[autocomplete=username]) { max-width: 540px; margin: 8vh auto; padding: clamp(24px,5vw,48px); }
+.work .panel:has(input[autocomplete=username]) h1 { font-size: clamp(40px,6vw,64px); }
+.work .panel:has(input[autocomplete=username]) label { width: 100%; margin: 5px 0; }
+.launch-guide { max-width:1250px; margin:0 auto; padding:40px 16px; border-top:1px solid var(--line); }
+.solution-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr)); margin:24px 0; gap:24px; }
+.solution-grid article { border-top:3px solid var(--accent); padding:12px 0; }
+.solution-grid p, .launch-guide details p { line-height:1.65; max-width:65ch; }
+.launch-guide details { border-bottom:1px solid var(--line); padding:16px 0; }
+.launch-guide summary { cursor:pointer; font-weight:600; }

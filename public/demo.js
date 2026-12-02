@@ -54,6 +54,7 @@ function edit(t) {
   );
   el("editor").showModal();
 }
+let calendarOffset = 0;
 function render() {
   const rows = board.rows.filter((t) =>
     [t.title, t.owner, t.group, t.status]
@@ -102,6 +103,19 @@ function render() {
     let first = Math.min(...offsets),
       last = Math.max(...offsets);
     first -= dateAt(board.stamp, first).getDay();
+    const weeks = Math.max(1, Math.ceil((last - first + 1) / 35));
+    calendarOffset = Math.min(calendarOffset, weeks - 1);
+    if (weeks > 1) {
+      const controls = node("div", "", "tools");
+      const previous = button("Previous weeks", () => { calendarOffset--; render(); });
+      const next = button("Next weeks", () => { calendarOffset++; render(); });
+      previous.disabled = calendarOffset === 0;
+      next.disabled = calendarOffset === weeks - 1;
+      controls.append(previous, next);
+      root.append(controls);
+    }
+    first += calendarOffset * 35;
+    last = Math.min(last, first + 34);
     for (let i = first; i <= last; i++) {
       const day = node("div", "", "day");
       day.append(node("strong", fmt(dateAt(board.stamp, i))));
