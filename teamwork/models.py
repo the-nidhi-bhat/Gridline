@@ -12,6 +12,13 @@ class Workspace(models.Model):
 
 
 class Membership(models.Model):
+    class Role(models.TextChoices):
+        ADMIN = "admin", "Administrator"
+        MEMBER = "member", "Member"
+        VIEWER = "viewer", "Viewer"
+        GUEST = "guest", "Restricted guest"
+
+    role = models.CharField(max_length=10, choices=Role.choices, default=Role.MEMBER)
     workspace = models.ForeignKey(Workspace, on_delete=models.CASCADE)
     user = models.ForeignKey(User, on_delete=models.CASCADE)
     lead = models.ForeignKey(User, on_delete=models.PROTECT, null=True, related_name='reports')

@@ -16,12 +16,14 @@ class CollaborationTest(TestCase):
             self.assertEqual(post(outsider,'join',token=token).status_code,404)
             self.assertEqual(post(client,'join',token=token).status_code,302)
             self.assertEqual(post(outsider,'join',token=token).status_code,404)
-        for uid in (3,4):
-            post(owner,'delegate',member=uid,lead=2)
+        lead_id = int(lead.session["_auth_user_id"])
+        member_id = int(member.session["_auth_user_id"])
+        for uid in (member_id,int(peer.session["_auth_user_id"])):
+            post(owner,'delegate',member=uid,lead=lead_id)
             post(lead,'assign',member=uid,title=f'Item {uid}',criteria='Meet spec',due='2027-01-01')
-        task = Task.objects.get(owner_id=3)
-        self.assertNotContains(peer.get('/workspace/'),'Item 3')
-        self.assertNotContains(outsider.get('/workspace/'),'Item 3')
+        task = Task.objects.get(owner_id=member_id)
+        self.assertNotContains(peer.get('/workspace/'),f'Item {member_id}')
+        self.assertNotContains(outsider.get('/workspace/'),f'Item {member_id}')
         self.assertEqual(post(lead,'invite').status_code,403)
         post(member,'progress',task=task.pk,status='Done')
         task.refresh_from_db()
@@ -38,7 +40,7 @@ class CollaborationTest(TestCase):
         self.assertEqual(task.status,'Done')
         self.assertContains(member.get('/workspace/'),'Accepted')
         self.assertEqual(task.submission_set.count(),2)
-        self.assertTrue(Notice.objects.filter(user_id=3,message__contains='Done').exists())
+        self.assertTrue(Notice.objects.filter(user_id=member_id,message__contains='Done').exists())
 
 from django.contrib.auth.models import User
 from django.test import TestCase
@@ -165,3 +167,22 @@ class EmailSecurityTests(TestCase):
         user.refresh_from_db()
         self.assertTrue(user.check_password("Updated-secure-839"))
         self.assertNotEqual(self.client.get(reset).status_code,302)
+class RoleTests(TestCase):
+    def test_role_boundaries(self):
+        from .models import Membership
+        owner, member, admin = [User.objects.create_user(name) for name in ("director","reader","manager")]
+        ws = Workspace.objects.create(name="Company",owner=owner)
+        for u,role in [(owner,"member"),(member,"viewer"),(admin,"admin")]:
+            Membership.objects.create(user=u,workspace=ws,role=role)
+        task = Task.objects.create(workspace=ws,owner=member,reviewer=owner,due="2027-01-01",title="View only")
+        self.client.force_login(member)
+        for role in ("viewer","guest"):
+            Membership.objects.filter(user=member).update(role=role)
+            self.assertContains(self.client.get("/workspace/"),"View only")
+            self.assertEqual(self.client.post("/workspace/",{"action":"progress","task":task.pk,"status":"Stuck"}).status_code,403)
+        self.client.force_login(admin)
+        self.assertEqual(self.client.post("/workspace/",{"action":"transfer","member":admin.pk,"confirmation":ws.name}).status_code,403)
+        self.assertEqual(self.client.post("/workspace/",{"action":"role","member":member.pk,"role":"admin"}).status_code,403)
+        self.client.force_login(owner)
+        self.assertEqual(self.client.post("/workspace/",{"action":"role","member":member.pk,"role":"member"}).status_code,302)
+        self.assertEqual(Membership.objects.get(user=member).role,"member")

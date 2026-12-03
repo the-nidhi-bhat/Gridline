@@ -31,7 +31,9 @@ def workspace(request):
     memberships = Membership.objects.filter(user=user).select_related('workspace') if user.is_authenticated else Membership.objects.none()
     membership = memberships.filter(workspace_id=request.session.get('workspace')).first() or memberships.first()
     ws = membership.workspace if membership else None
-    admin = bool(ws and ws.owner_id == user.pk)
+    owner = bool(ws and ws.owner_id == user.pk)
+    admin = owner or bool(membership and membership.role == Membership.Role.ADMIN)
+    read_only = bool(membership and membership.role in (Membership.Role.VIEWER, Membership.Role.GUEST) and not owner)
     members = Membership.objects.filter(workspace=ws).select_related('user')
     scope = members if admin else members.filter(lead_id=user.pk)
     tasks = Task.objects.filter(workspace=ws).select_related('owner','reviewer')
@@ -44,10 +46,12 @@ def workspace(request):
             return HttpResponse("Too many attempts. Try again in ten minutes.", status=429, headers={"Retry-After":"600"})
         try:
             with transaction.atomic():
-                if ws and action in ('remove','invite','revoke','transfer','delegate','assign','approve','changes','submit','progress'):
+                if ws and action in ('role','remove','invite','revoke','transfer','delegate','assign','approve','changes','submit','progress'):
                     current = Workspace.objects.select_for_update().get(pk=ws.pk)
-                    if current.owner_id != ws.owner_id or not Membership.objects.filter(workspace=current, user=user).exists():
+                    if current.owner_id != ws.owner_id or not Membership.objects.filter(workspace=current, user=user, role=membership.role).exists():
                         raise PermissionDenied
+                if read_only and action in ('assign','progress','submit','approve','changes'):
+                    raise PermissionDenied
                 if action in ('register','login'):
                     name = field(request,'username',100)
                     password = field(request,'password',512)
@@ -87,9 +91,19 @@ def workspace(request):
                     get_object_or_404(Invite.objects.select_for_update(),workspace=ws,pk=request.POST['invite'],used=False)
                     Invite.objects.filter(workspace=ws,pk=request.POST['invite']).update(used=True)
                     AccessEvent.objects.create(workspace=ws,actor=user,subject=None,action="Invitation revoked")
+                elif action == 'role' and owner:
+                    target = get_object_or_404(members,user_id=request.POST["member"])
+                    role = field(request,"role",10)
+                    if target.user_id == ws.owner_id or role not in Membership.Role.values:
+                        raise PermissionDenied
+                    target.role = role
+                    target.save(update_fields=["role"])
+                    if role in (Membership.Role.VIEWER,Membership.Role.GUEST):
+                        members.filter(lead=target.user).update(lead=None)
+                    AccessEvent.objects.create(workspace=ws,actor=user,subject=target.user,action="Role changed to "+role)
                 elif action == 'remove' and admin:
                     target = get_object_or_404(members, user_id=request.POST["member"])
-                    if target.user_id == ws.owner_id:
+                    if target.user_id == ws.owner_id or (target.role == Membership.Role.ADMIN and not owner):
                         raise PermissionDenied
                     if request.POST.get("confirmation") != target.user.username:
                         raise ValueError("Confirm member username")
@@ -97,7 +111,7 @@ def workspace(request):
                     members.filter(lead=target.user).update(lead=None)
                     AccessEvent.objects.create(workspace=ws,actor=user,subject=target.user,action="Member removed")
                     target.delete()
-                elif action == 'transfer' and admin:
+                elif action == 'transfer' and owner:
                     locked = get_object_or_404(Workspace.objects.select_for_update(),pk=ws.pk,owner=user)
                     target = get_object_or_404(members,user_id=request.POST['member'])
                     if request.POST.get('confirmation') != ws.name or target.user_id == user.pk:
@@ -110,7 +124,7 @@ def workspace(request):
                 elif action == 'delegate' and admin:
                     member = get_object_or_404(members,user_id=request.POST['member'])
                     lead = get_object_or_404(members,user_id=request.POST['lead'])
-                    if member.user_id == ws.owner_id or member.user_id == lead.user_id or lead.lead_id or members.filter(lead=member.user).exists():
+                    if lead.role in (Membership.Role.VIEWER,Membership.Role.GUEST) or member.user_id == ws.owner_id or member.user_id == lead.user_id or lead.lead_id or members.filter(lead=member.user).exists():
                         raise ValueError('Choose an independent lead and member')
                     member.lead = lead.user
                     member.save()
@@ -158,5 +172,5 @@ def workspace(request):
     live_rows = [dict(id=t.pk, title=t.title, owner=t.owner.username, status=t.status,
                       group=ws.name, priority=t.priority, effort=t.effort,
                       start=(t.due-today).days, due=(t.due-today).days) for t in tasks]
-    return render(request,'workspace.html',dict(mail_enabled=settings.MAIL_ENABLED,access_events=AccessEvent.objects.filter(workspace=ws).select_related("actor","subject").order_by("-pk")[:30] if admin else [],active_invites=Invite.objects.filter(workspace=ws,recipient__isnull=False,used=False,expires__gt=timezone.now()).order_by("-pk") if admin else [],google_enabled=settings.GOOGLE_ENABLED,live_rows=live_rows,ws=ws,admin=admin,members=members,scope=scope,tasks=tasks,memberships=memberships,notices=notices,error=error,token=link,statuses=STATUS[:3]))
+    return render(request,'workspace.html',dict(owner=owner,read_only=read_only,roles=Membership.Role.choices,mail_enabled=settings.MAIL_ENABLED,access_events=AccessEvent.objects.filter(workspace=ws).select_related("actor","subject").order_by("-pk")[:30] if admin else [],active_invites=Invite.objects.filter(workspace=ws,recipient__isnull=False,used=False,expires__gt=timezone.now()).order_by("-pk") if admin else [],google_enabled=settings.GOOGLE_ENABLED,live_rows=live_rows,ws=ws,admin=admin,members=members,scope=scope,tasks=tasks,memberships=memberships,notices=notices,error=error,token=link,statuses=STATUS[:3]))
 
