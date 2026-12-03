@@ -8,6 +8,7 @@ from django.db import transaction
 from django.shortcuts import render, redirect
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods
+from .closure import close_account
 from .sessions import active_sessions, record_login
 from .models import Profile, PersonalTask
 from django.shortcuts import get_object_or_404
@@ -23,6 +24,8 @@ def account(request):
     error = ""
     if request.method == "POST":
         action = request.POST.get("action")
+        if action == "close_account":
+            return close_account(request)
         if action == "revoke_session":
             record = get_object_or_404(active_sessions(request.user),pk=request.POST.get("record"))
             if record.session_id == request.session.session_key:

@@ -8,8 +8,8 @@
 | Public demo       | Separate static board, four views, search, status editor, session-local storage and theme control.                                                                                           |
 | Private work      | Database-backed workspace board, team delegation, task progress, evidence, versioned decisions and inbox. Updates from other sessions appear on refresh.                                     |
 | Deployment        | Vercel Hobby serves the public board and private Django application. Neon Free stores production records.                                                          |
-| Account lifecycle | Username/password and database sessions. Email verification, recovery, MFA, identity-bound invites, per-device revocation and account deletion remain open.                               |
-| Permissions       | Owner, scoped lead and member workflows exist. Admin, viewer, guest, member removal and audit history remain open.                                                       |
+| Account lifecycle | Username/password and database sessions. Identity-bound invites and per-session revocation are implemented. Email verification and recovery await SMTP. Optional authenticator MFA and password-account closure are implemented; privileged enrollment enforcement remains open.                               |
+| Permissions       | Owner, scoped lead and member workflows exist. Administrator, scoped read-only viewer/guest, member removal and access-change history are implemented.                                                       |
 | Product depth     | Full projects, events, community/hackathon modules, real AI, attachments, localized interfaces and integrations remain open. The planning preview uses deterministic text. |
 | Assurance         | No production security certification, accessibility audit, cross-browser certification, production load measurements, disaster-recovery validation or production acceptance.                 |
 
@@ -36,3 +36,5 @@ Remaining release gates include a production recovery drill, an independent secu
 Invitations are bound to an existing recipient account. Previously issued invitations without a recipient must be reissued. Workspace owners can remove members and inspect recent access changes. Account settings support individual session revocation. Existing sessions created before the migration become listed when that session visits Account. The five-context Edge regression passed against isolated local data after the invitation change.
 
 Email verification and password recovery require an authenticated STARTTLS SMTP relay. The local in-memory mailbox test exercised the confirmation and reset flows, including rejection of reused links. Live email delivery and Google OAuth remain unverified.
+
+PostgreSQL CI passed concurrent single-use invitation redemption and pg_dump/pg_restore into a second isolated database using synthetic data. Production customer records were not copied.

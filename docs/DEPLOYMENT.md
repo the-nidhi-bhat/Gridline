@@ -23,3 +23,7 @@ The local migration process uses its own signing key; it does not need to downlo
 ## Email verification and password recovery
 
 Configure GRIDLINE_SMTP_HOST, GRIDLINE_SMTP_USER, GRIDLINE_SMTP_PASSWORD and GRIDLINE_FROM_EMAIL on the private server. The implementation requires authenticated STARTTLS on port 587. Only configure an authorized free sender. Both routes remain disabled when configuration is incomplete. A password user can verify an address in Account and subsequently request recovery from the sign-in page. Confirmation links expire in 30 minutes.
+
+## MFA key management
+
+Set GRIDLINE_MFA_SECRET to a stable, high-entropy private value before enrollment in production. Keep a protected recovery copy. Changing this key requires a separate re-encryption or re-enrollment procedure. Without an explicit key, encryption derives from the Django signing secret.

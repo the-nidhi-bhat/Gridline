@@ -117,3 +117,8 @@ class EmailChallenge(models.Model):
     email = models.EmailField()
     digest = models.CharField(max_length=64, unique=True)
     expires = models.DateTimeField()
+class Authenticator(models.Model):
+    user = models.OneToOneField(User,on_delete=models.CASCADE)
+    ciphertext = models.BinaryField()
+    last_step = models.BigIntegerField(default=-1)
+    recovery_hash = models.CharField(max_length=64,blank=True)

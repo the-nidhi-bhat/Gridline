@@ -186,3 +186,44 @@ class RoleTests(TestCase):
         self.client.force_login(owner)
         self.assertEqual(self.client.post("/workspace/",{"action":"role","member":member.pk,"role":"member"}).status_code,302)
         self.assertEqual(Membership.objects.get(user=member).role,"member")
+    def test_close_preserves_workspace_owner_and_shared_history(self):
+        from .models import PersonalTask
+        owner = User.objects.create_user("owner",password="Example-original-781")
+        member = User.objects.create_user("participant",password="Example-original-781")
+        ws = Workspace.objects.create(name="Team",owner=owner)
+        form = {"action":"close_account","current_password":"Example-original-781","confirm_username":"owner"}
+        self.client.force_login(owner)
+        self.assertEqual(self.client.post("/account/",form).status_code,409)
+        self.client.force_login(member)
+        task = Task.objects.create(workspace=ws,owner=member,reviewer=owner,title="Shared",due="2027-01-01")
+        PersonalTask.objects.create(owner=member,title="Private")
+        form["confirm_username"]="participant"
+        self.assertEqual(self.client.post("/account/",form).status_code,302)
+        member.refresh_from_db()
+        self.assertFalse(member.is_active)
+        self.assertFalse(member.has_usable_password())
+        self.assertFalse(PersonalTask.objects.filter(owner=member).exists())
+        self.assertTrue(Task.objects.filter(pk=task.pk).exists())
+class AuthenticatorTests(TestCase):
+    def test_second_factor_protects_existing_sessions(self):
+        import pyotp
+        from .models import Authenticator
+        user = User.objects.create_user("tester",password="Example-original-781")
+        device = Client()
+        device.force_login(user)
+        self.client.force_login(user)
+        setup = self.client.post("/auth/enroll/",{"password":"Example-original-781"})
+        seed = setup.context["seed"]
+        code = pyotp.TOTP(seed).now()
+        enrolled = self.client.post("/auth/enroll/",{"code":code})
+        recovery = enrolled.context["recovery"]
+        self.assertNotIn(seed.encode(), bytes(Authenticator.objects.get(user=user).ciphertext))
+        self.assertRedirects(device.get("/account/"),"/auth/challenge/",fetch_redirect_response=False)
+        self.assertRedirects(device.post("/workspace/",{"action":"create","name":"Denied"}),"/auth/challenge/",fetch_redirect_response=False)
+        self.assertFalse(Workspace.objects.filter(name="Denied").exists())
+        self.assertContains(device.post("/auth/challenge/",{"code":code}),"already used")
+        self.assertRedirects(device.post("/auth/challenge/",{"code":recovery}),"/auth/enroll/")
+        self.assertEqual(device.get("/account/").status_code,200)
+        device.logout()
+        device.force_login(user)
+        self.assertContains(device.post("/auth/challenge/",{"code":recovery}),"already used")
