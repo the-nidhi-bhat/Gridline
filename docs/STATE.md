@@ -38,3 +38,9 @@ Invitations are bound to an existing recipient account. Previously issued invita
 Email verification and password recovery require an authenticated STARTTLS SMTP relay. The local in-memory mailbox test exercised the confirmation and reset flows, including rejection of reused links. Live email delivery and Google OAuth remain unverified.
 
 PostgreSQL CI passed concurrent single-use invitation redemption and pg_dump/pg_restore into a second isolated database using synthetic data. Production customer records were not copied.
+
+## Productivity checkpoint
+
+The private workspace now has project portfolios, dated milestones linked to persisted assignments, task comments with participant notifications, workspace-scoped prerequisites and a unified My Work calendar. Approval checks outstanding prerequisites inside the task transaction. Dependency edits reject cycles. Saved filters belong to the individual and workspace. Weekly workload summaries include open points due during the current week only for members with declared capacity. Owners and administrators see workspace totals by member; leads see their direct reports.
+
+The hosted MFA checkpoint passed five independent browser contexts and a separate live enrollment, challenge, recovery and synthetic-account closure test. Private pages returned no-store, an HTTPS-only CSRF cookie and DENY framing. An unsafe request without a CSRF token returned 403. The production recovery route remained disabled without SMTP.

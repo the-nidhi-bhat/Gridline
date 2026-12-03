@@ -227,3 +227,61 @@ class AuthenticatorTests(TestCase):
         device.logout()
         device.force_login(user)
         self.assertContains(device.post("/auth/challenge/",{"code":recovery}),"already used")
+class PlanningTests(TestCase):
+    def test_portfolio_assignment_comment_and_my_work_scope(self):
+        from .models import Membership, Project, Milestone, Comment
+        owner, member, outsider = [User.objects.create_user(n) for n in ("director","member","other")]
+        ws = Workspace.objects.create(name="Design",owner=owner)
+        foreign = Workspace.objects.create(name="Other",owner=outsider)
+        Membership.objects.create(workspace=foreign,user=outsider)
+        for u in (owner,member):
+            Membership.objects.create(workspace=ws,user=u)
+        self.client.force_login(owner)
+        def act(action,**data):
+            return self.client.post("/workspace/",{"action":action,**data})
+        act("project",name="Launch portfolio")
+        project=Project.objects.get(workspace=ws)
+        act("milestone",project=project.pk,title="Ready",due="2027-02-01")
+        milestone=Milestone.objects.get(project=project)
+        act("assign",member=member.pk,title="Check artwork",criteria="Approved",due="2027-01-20",milestone=milestone.pk)
+        task=Task.objects.get(milestone=milestone)
+        self.client.force_login(member)
+        self.assertEqual(act("comment",task=task.pk,body="Artwork ready").status_code,302)
+        self.assertContains(self.client.get("/my-work/"),task.title)
+        self.client.force_login(outsider)
+        self.assertNotContains(self.client.get("/my-work/"),task.title)
+        self.assertEqual(act("comment",task=task.pk,body="Wrong workspace").status_code,404)
+        self.assertEqual(Comment.objects.filter(task=task).count(),1)
+    def test_dependencies_block_cycles_and_premature_approval(self):
+        from .models import Membership, TaskDependency
+        lead = User.objects.create_user("teamlead")
+        member = User.objects.create_user("designer")
+        ws = Workspace.objects.create(name="Launch", owner=lead)
+        for u in (lead,member):
+            Membership.objects.create(workspace=ws,user=u)
+        parent, child = [Task.objects.create(title=t,owner=member,reviewer=lead,due="2027-01-01",workspace=ws) for t in ("First","Second")]
+        self.client.force_login(lead)
+        def send(action,**data):
+            return self.client.post("/workspace/",{"action":action,**data})
+        send("dependency",task=child.pk,prerequisite=parent.pk)
+        self.assertContains(send("dependency",task=parent.pk,prerequisite=child.pk),"Dependency cycle")
+        self.assertEqual(TaskDependency.objects.count(),1)
+        child.status="In review"
+        child.save()
+        submission=Submission.objects.create(task=child,evidence="Ready")
+        self.assertContains(send("approve",task=child.pk,submission=submission.pk,feedback="Checked"),"Complete prerequisites")
+        child.refresh_from_db()
+        self.assertEqual(child.status,"In review")
+    def test_filter_and_capacity_privacy(self):
+        from .models import Membership, SavedFilter
+        lead,member = [User.objects.create_user(n) for n in ("lead","person")]
+        ws=Workspace.objects.create(owner=lead,name="Planning")
+        for u in (lead,member):
+            Membership.objects.create(user=u,workspace=ws)
+        self.client.force_login(member)
+        self.client.post("/workspace/",{"action":"capacity","capacity":"12"})
+        self.client.post("/workspace/",{"action":"filter","name":"Mine","status":"Stuck","query":"Q4"})
+        saved=SavedFilter.objects.get()
+        self.assertEqual(Membership.objects.get(user=member).weekly_capacity,12)
+        self.client.force_login(lead)
+        self.assertEqual(self.client.get("/workspace/",{"filter":saved.pk}).status_code,404)

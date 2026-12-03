@@ -18,6 +18,7 @@ class Membership(models.Model):
         VIEWER = "viewer", "Viewer"
         GUEST = "guest", "Restricted guest"
 
+    weekly_capacity = models.PositiveSmallIntegerField(null=True,blank=True)
     role = models.CharField(max_length=10, choices=Role.choices, default=Role.MEMBER)
     workspace = models.ForeignKey(Workspace, on_delete=models.CASCADE)
     user = models.ForeignKey(User, on_delete=models.CASCADE)
@@ -36,6 +37,7 @@ class Invite(models.Model):
 
 
 class Task(models.Model):
+    milestone = models.ForeignKey('Milestone',null=True,on_delete=models.SET_NULL)
     workspace = models.ForeignKey(Workspace, on_delete=models.CASCADE)
     owner = models.ForeignKey(User, on_delete=models.PROTECT)
     reviewer = models.ForeignKey(User, on_delete=models.PROTECT, related_name='assigned_reviews')
@@ -122,3 +124,38 @@ class Authenticator(models.Model):
     ciphertext = models.BinaryField()
     last_step = models.BigIntegerField(default=-1)
     recovery_hash = models.CharField(max_length=64,blank=True)
+class Project(models.Model):
+    workspace = models.ForeignKey(Workspace,on_delete=models.CASCADE)
+    name = models.CharField(max_length=120)
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["workspace","name"],name="unique_workspace_project")]
+
+
+class Milestone(models.Model):
+    project = models.ForeignKey(Project,on_delete=models.CASCADE)
+    title = models.CharField(max_length=160)
+    due = models.DateField()
+
+
+class Comment(models.Model):
+    task = models.ForeignKey(Task,on_delete=models.CASCADE)
+    author = models.ForeignKey(User,null=True,on_delete=models.SET_NULL)
+    body = models.TextField()
+    created = models.DateTimeField(auto_now_add=True)
+class TaskDependency(models.Model):
+    task = models.ForeignKey(Task,on_delete=models.CASCADE,related_name="prerequisites")
+    prerequisite = models.ForeignKey(Task,on_delete=models.CASCADE,related_name="dependents")
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["task","prerequisite"],name="unique_task_prerequisite"),
+            models.CheckConstraint(condition=~models.Q(task=models.F("prerequisite")),name="no_self_dependency"),
+        ]
+class SavedFilter(models.Model):
+    workspace = models.ForeignKey(Workspace,on_delete=models.CASCADE)
+    user = models.ForeignKey(User,on_delete=models.CASCADE)
+    name = models.CharField(max_length=80)
+    status = models.CharField(max_length=20,blank=True)
+    query = models.CharField(max_length=100,blank=True)
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["workspace","user","name"],name="unique_personal_workspace_filter")]

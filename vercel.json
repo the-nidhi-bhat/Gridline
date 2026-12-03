@@ -9,6 +9,10 @@
       "destination": "/api/"
     },
     {
+      "source": "/my-work/",
+      "destination": "/api/"
+    },
+    {
       "source": "/jobs/overdue/",
       "destination": "/api/"
     },

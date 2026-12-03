@@ -8,12 +8,13 @@ from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction, IntegrityError
 from django.http import HttpResponse
+from .planning import add_dependency
 from .throttle import allowed
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods
-from .models import AccessEvent, Invite, Membership, Notice, PRIORITY, Review, STATUS, Submission, Task, Workspace
+from .models import SavedFilter, Project, Milestone, Comment, AccessEvent, Invite, Membership, Notice, PRIORITY, Review, STATUS, Submission, Task, Workspace
 
 
 def field(request, name, limit):
@@ -46,11 +47,11 @@ def workspace(request):
             return HttpResponse("Too many attempts. Try again in ten minutes.", status=429, headers={"Retry-After":"600"})
         try:
             with transaction.atomic():
-                if ws and action in ('role','remove','invite','revoke','transfer','delegate','assign','approve','changes','submit','progress'):
+                if ws and action in ('dependency','comment','project','milestone','role','remove','invite','revoke','transfer','delegate','assign','approve','changes','submit','progress'):
                     current = Workspace.objects.select_for_update().get(pk=ws.pk)
                     if current.owner_id != ws.owner_id or not Membership.objects.filter(workspace=current, user=user, role=membership.role).exists():
                         raise PermissionDenied
-                if read_only and action in ('assign','progress','submit','approve','changes'):
+                if read_only and action in ('dependency','comment','assign','progress','submit','approve','changes'):
                     raise PermissionDenied
                 if action in ('register','login'):
                     name = field(request,'username',100)
@@ -128,11 +129,45 @@ def workspace(request):
                         raise ValueError('Choose an independent lead and member')
                     member.lead = lead.user
                     member.save()
+                elif action == 'capacity':
+                    capacity = int(request.POST["capacity"])
+                    if not 0 <= capacity <= 1000:
+                        raise ValueError("Invalid capacity")
+                    if not Membership.objects.filter(pk=membership.pk,user=user).update(weekly_capacity=capacity):
+                        raise PermissionDenied
+                elif action == 'filter':
+                    status = request.POST.get("status","")
+                    if status and status not in STATUS:
+                        raise ValueError("Invalid status")
+                    SavedFilter.objects.update_or_create(workspace=ws,user=user,name=field(request,"name",80),defaults={"status":status,"query":request.POST.get("query","")[:100]})
+                elif action == 'project' and admin:
+                    Project.objects.create(workspace=ws,name=field(request,"name",120))
+                elif action == 'milestone' and admin:
+                    project = get_object_or_404(Project,workspace=ws,pk=request.POST["project"])
+                    Milestone.objects.create(project=project,title=field(request,"title",160),due=date.fromisoformat(request.POST["due"]))
+                elif action == 'dependency':
+                    task = get_object_or_404(tasks,pk=request.POST["task"])
+                    if not admin and task.reviewer_id != user.pk:
+                        raise PermissionDenied
+                    prerequisite = get_object_or_404(tasks,pk=request.POST["prerequisite"])
+                    add_dependency(task,prerequisite)
+                elif action == 'comment':
+                    task = get_object_or_404(tasks,pk=request.POST["task"])
+                    Comment.objects.create(task=task,author=user,body=field(request,"body",4000))
+                    for recipient_id in {task.owner_id, task.reviewer_id} - {user.pk}:
+                        if members.filter(user_id=recipient_id).exists():
+                            Notice.objects.create(workspace=ws,user_id=recipient_id,message="Comment: "+task.title)
                 elif action == 'assign':
                     target = get_object_or_404(scope,user_id=request.POST['member'])
                     if target.user_id == user.pk:
                         raise ValueError('Choose an independent assignee')
-                    task = Task.objects.create(workspace=ws,owner=target.user,reviewer=user,title=field(request,'title',200),criteria=field(request,'criteria',2000),due=date.fromisoformat(request.POST['due']))
+                    milestone = None
+                    if request.POST.get("milestone"):
+                        options = Milestone.objects.filter(project__workspace=ws)
+                        if not admin:
+                            options = options.filter(task__reviewer=user)
+                        milestone = get_object_or_404(options.distinct(),pk=request.POST["milestone"])
+                    task = Task.objects.create(workspace=ws,milestone=milestone,owner=target.user,reviewer=user,title=field(request,'title',200),criteria=field(request,'criteria',2000),due=date.fromisoformat(request.POST['due']))
                     Notice.objects.create(workspace=ws,user=target.user,message='Assigned: '+task.title)
                 elif action in ('progress','submit','approve','changes'):
                     task = get_object_or_404(tasks.select_for_update(),pk=request.POST['task'])
@@ -150,6 +185,8 @@ def workspace(request):
                     else:
                         if task.reviewer_id != user.pk or task.status != 'In review':
                             raise PermissionDenied
+                        if action == "approve" and task.prerequisites.exclude(prerequisite__status="Done").exists():
+                            raise ValueError("Complete prerequisites before approval")
                         latest = task.submission_set.latest('pk')
                         if str(latest.pk) != request.POST['submission']:
                             raise ValueError('Submission changed')
@@ -164,13 +201,35 @@ def workspace(request):
                     raise PermissionDenied
             if not link:
                 return redirect('/workspace/')
-        except (ValueError,KeyError,ValidationError,IntegrityError):
+        except (ValueError,KeyError,ValidationError,IntegrityError) as exc:
             error = 'Check the submitted fields. Names must be unique and passwords at least 12 characters.'
+            if str(exc) in ("Dependency cycle","Invalid dependency","Complete prerequisites before approval"):
+                error = str(exc)
     notices = Notice.objects.filter(workspace=ws,user_id=user.pk).order_by('-pk')[:20]
-    tasks = tasks.prefetch_related("submission_set__review")
+    saved_filters = SavedFilter.objects.filter(user_id=user.pk,workspace=ws)
+    filter_id = request.GET.get("filter","")
+    if filter_id.isdecimal():
+        selected = get_object_or_404(saved_filters,pk=filter_id)
+        if selected.status:
+            tasks = tasks.filter(status=selected.status)
+        if selected.query:
+            tasks = tasks.filter(title__icontains=selected.query)
+    workload = []
+    if ws:
+        from django.db.models import Sum
+        today_local = timezone.localdate()
+        monday = today_local - timedelta(days=today_local.weekday())
+        visible_members = members if admin else members.filter(Q(lead=user)|Q(user=user))
+        visible_members = list(visible_members.exclude(weekly_capacity=None))
+        assigned = Task.objects.filter(workspace=ws, owner_id__in=[m.user_id for m in visible_members], due__range=(monday,monday+timedelta(days=6))).exclude(status="Done").values("owner_id").annotate(points=Sum("effort"))
+        if not admin:
+            assigned = assigned.filter(Q(reviewer=user)|Q(owner=user))
+        totals = {row["owner_id"]:row["points"] for row in assigned}
+        workload = [(m.user.username,totals.get(m.user_id,0),m.weekly_capacity) for m in visible_members]
+    tasks = tasks.select_related("milestone__project").prefetch_related("submission_set__review","comment_set__author")
     today = timezone.localdate()
     live_rows = [dict(id=t.pk, title=t.title, owner=t.owner.username, status=t.status,
                       group=ws.name, priority=t.priority, effort=t.effort,
                       start=(t.due-today).days, due=(t.due-today).days) for t in tasks]
-    return render(request,'workspace.html',dict(owner=owner,read_only=read_only,roles=Membership.Role.choices,mail_enabled=settings.MAIL_ENABLED,access_events=AccessEvent.objects.filter(workspace=ws).select_related("actor","subject").order_by("-pk")[:30] if admin else [],active_invites=Invite.objects.filter(workspace=ws,recipient__isnull=False,used=False,expires__gt=timezone.now()).order_by("-pk") if admin else [],google_enabled=settings.GOOGLE_ENABLED,live_rows=live_rows,ws=ws,admin=admin,members=members,scope=scope,tasks=tasks,memberships=memberships,notices=notices,error=error,token=link,statuses=STATUS[:3]))
+    return render(request,'workspace.html',dict(workload=workload,saved_filters=saved_filters,all_statuses=STATUS,membership=membership,projects=Project.objects.filter(workspace=ws).prefetch_related("milestone_set") if admin else [],milestones=Milestone.objects.filter(project__workspace=ws) if admin else Milestone.objects.filter(project__workspace=ws,task__reviewer=user.pk).distinct(),owner=owner,read_only=read_only,roles=Membership.Role.choices,mail_enabled=settings.MAIL_ENABLED,access_events=AccessEvent.objects.filter(workspace=ws).select_related("actor","subject").order_by("-pk")[:30] if admin else [],active_invites=Invite.objects.filter(workspace=ws,recipient__isnull=False,used=False,expires__gt=timezone.now()).order_by("-pk") if admin else [],google_enabled=settings.GOOGLE_ENABLED,live_rows=live_rows,ws=ws,admin=admin,members=members,scope=scope,tasks=tasks,memberships=memberships,notices=notices,error=error,token=link,statuses=STATUS[:3]))
 
