@@ -19,6 +19,7 @@ class BrowserWorkflow(LiveServerTestCase):
             owner.get_by_label('Workspace name').fill('Launch team')
             owner.get_by_role('button',name='Create workspace').click()
             for page in [lead,member,peer]:
+                owner.get_by_label('Recipient username').fill('tester'+str(pages.index(page)))
                 owner.get_by_role('button',name='Create single-use invitation').click()
                 page.get_by_label('Invitation token').fill(owner.locator('code').inner_text())
                 page.get_by_role('button',name='Join',exact=True).click()

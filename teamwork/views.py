@@ -13,7 +13,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods
-from .models import Invite, Membership, Notice, PRIORITY, Review, STATUS, Submission, Task, Workspace
+from .models import AccessEvent, Invite, Membership, Notice, PRIORITY, Review, STATUS, Submission, Task, Workspace
 
 
 def field(request, name, limit):
@@ -44,9 +44,9 @@ def workspace(request):
             return HttpResponse("Too many attempts. Try again in ten minutes.", status=429, headers={"Retry-After":"600"})
         try:
             with transaction.atomic():
-                if ws and action in ('invite','revoke','transfer','delegate','assign','approve','changes','submit','progress'):
+                if ws and action in ('remove','invite','revoke','transfer','delegate','assign','approve','changes','submit','progress'):
                     current = Workspace.objects.select_for_update().get(pk=ws.pk)
-                    if current.owner_id != ws.owner_id:
+                    if current.owner_id != ws.owner_id or not Membership.objects.filter(workspace=current, user=user).exists():
                         raise PermissionDenied
                 if action in ('register','login'):
                     name = field(request,'username',100)
@@ -70,24 +70,39 @@ def workspace(request):
                     request.session['workspace'] = get_object_or_404(memberships,workspace_id=request.POST['workspace']).workspace_id
                 elif action == 'join':
                     digest = hashlib.sha256(field(request,'token',100).encode()).hexdigest()
-                    invite = get_object_or_404(Invite.objects.select_for_update(),digest=digest,used=False,expires__gt=timezone.now())
+                    invite = get_object_or_404(Invite.objects.select_for_update(),digest=digest,recipient=user,used=False,expires__gt=timezone.now())
                     Membership.objects.create(workspace=invite.workspace,user=user)
                     invite.used = True
                     invite.save(update_fields=['used'])
+                    AccessEvent.objects.create(workspace=invite.workspace,actor=user,subject=user,action='Member joined')
                     request.session['workspace'] = invite.workspace_id
                 elif not ws:
                     raise PermissionDenied
                 elif action == 'invite' and admin:
+                    target = get_object_or_404(User, username=field(request,'recipient',150), is_active=True)
                     link = secrets.token_urlsafe(32)
-                    Invite.objects.create(workspace=ws,digest=hashlib.sha256(link.encode()).hexdigest(),expires=timezone.now()+timedelta(days=2))
+                    AccessEvent.objects.create(workspace=ws,actor=user,subject=target,action='Invitation issued')
+                    Invite.objects.create(workspace=ws,recipient=target,digest=hashlib.sha256(link.encode()).hexdigest(),expires=timezone.now()+timedelta(days=2))
                 elif action == 'revoke' and admin:
                     get_object_or_404(Invite.objects.select_for_update(),workspace=ws,pk=request.POST['invite'],used=False)
                     Invite.objects.filter(workspace=ws,pk=request.POST['invite']).update(used=True)
+                    AccessEvent.objects.create(workspace=ws,actor=user,subject=None,action="Invitation revoked")
+                elif action == 'remove' and admin:
+                    target = get_object_or_404(members, user_id=request.POST["member"])
+                    if target.user_id == ws.owner_id:
+                        raise PermissionDenied
+                    if request.POST.get("confirmation") != target.user.username:
+                        raise ValueError("Confirm member username")
+                    Invite.objects.filter(workspace=ws,recipient=target.user,used=False).update(used=True)
+                    members.filter(lead=target.user).update(lead=None)
+                    AccessEvent.objects.create(workspace=ws,actor=user,subject=target.user,action="Member removed")
+                    target.delete()
                 elif action == 'transfer' and admin:
                     locked = get_object_or_404(Workspace.objects.select_for_update(),pk=ws.pk,owner=user)
                     target = get_object_or_404(members,user_id=request.POST['member'])
                     if request.POST.get('confirmation') != ws.name or target.user_id == user.pk:
                         raise ValueError('Confirm workspace name')
+                    AccessEvent.objects.create(workspace=ws,actor=user,subject=target.user,action="Ownership transferred")
                     locked.owner = target.user
                     locked.save(update_fields=['owner'])
                     target.lead = None
@@ -143,5 +158,5 @@ def workspace(request):
     live_rows = [dict(id=t.pk, title=t.title, owner=t.owner.username, status=t.status,
                       group=ws.name, priority=t.priority, effort=t.effort,
                       start=(t.due-today).days, due=(t.due-today).days) for t in tasks]
-    return render(request,'workspace.html',dict(active_invites=Invite.objects.filter(workspace=ws,used=False,expires__gt=timezone.now()).order_by("-pk") if admin else [],google_enabled=settings.GOOGLE_ENABLED,live_rows=live_rows,ws=ws,admin=admin,members=members,scope=scope,tasks=tasks,memberships=memberships,notices=notices,error=error,token=link,statuses=STATUS[:3]))
+    return render(request,'workspace.html',dict(mail_enabled=settings.MAIL_ENABLED,access_events=AccessEvent.objects.filter(workspace=ws).select_related("actor","subject").order_by("-pk")[:30] if admin else [],active_invites=Invite.objects.filter(workspace=ws,recipient__isnull=False,used=False,expires__gt=timezone.now()).order_by("-pk") if admin else [],google_enabled=settings.GOOGLE_ENABLED,live_rows=live_rows,ws=ws,admin=admin,members=members,scope=scope,tasks=tasks,memberships=memberships,notices=notices,error=error,token=link,statuses=STATUS[:3]))
 

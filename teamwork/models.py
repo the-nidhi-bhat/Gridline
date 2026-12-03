@@ -21,6 +21,7 @@ class Membership(models.Model):
 
 
 class Invite(models.Model):
+    recipient = models.ForeignKey(User, null=True, on_delete=models.CASCADE, related_name="workspace_invitations")
     workspace = models.ForeignKey(Workspace, on_delete=models.CASCADE)
     digest = models.CharField(max_length=64, unique=True)
     expires = models.DateTimeField()
@@ -81,7 +82,31 @@ class DigestReceipt(models.Model):
         constraints = [models.UniqueConstraint(fields=["workspace","user","day"], name="unique_daily_overdue_digest")]
 
 
+class AccessEvent(models.Model):
+    workspace = models.ForeignKey(Workspace, on_delete=models.CASCADE)
+    actor = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, related_name="+")
+    subject = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, related_name="+")
+    action = models.CharField(max_length=32)
+    created = models.DateTimeField(auto_now_add=True)
+
+
+class AccountSession(models.Model):
+    user = models.ForeignKey(User, on_delete=models.CASCADE)
+    session = models.OneToOneField("sessions.Session", on_delete=models.CASCADE)
+    created = models.DateTimeField(auto_now_add=True)
+
+
 class PersonalTask(models.Model):
     owner = models.ForeignKey(User, on_delete=models.CASCADE)
     title = models.CharField(max_length=200)
     done = models.BooleanField(default=False)
+class RecoveryAddress(models.Model):
+    user = models.OneToOneField(User, on_delete=models.CASCADE)
+    email = models.EmailField(unique=True)
+
+
+class EmailChallenge(models.Model):
+    user = models.OneToOneField(User, on_delete=models.CASCADE)
+    email = models.EmailField()
+    digest = models.CharField(max_length=64, unique=True)
+    expires = models.DateTimeField()

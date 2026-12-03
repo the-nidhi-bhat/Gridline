@@ -17,7 +17,7 @@ python -m venv .venv
 .\.venv\Scripts\python manage.py runserver
 ```
 
-Open http://127.0.0.1:8000/workspace/ to create an account. Create a workspace, issue a token, then share it privately with the intended teammate. Each teammate signs in from their own session and enters the token. Tokens are bearer credentials and expire after 48 hours. The owner can designate a lead for a member. The lead assigns work, reviews submitted evidence and requests changes or approves the current submission. Reload to see other users’ updates.
+Open http://127.0.0.1:8000/workspace/ to create an account. Create a workspace, enter the registered recipient username and issue a token, then share it privately with the intended teammate. Each teammate signs in from their own session and enters the token. Tokens are bound to that recipient and expire after 48 hours. The owner can designate a lead for a member. The lead assigns work, reviews submitted evidence and requests changes or approves the current submission. Reload to see other users’ updates.
 
 ## Verification
 

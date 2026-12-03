@@ -1,3 +1,4 @@
+from django.conf import settings
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from django.contrib.auth import update_session_auth_hash
 from django.contrib.auth.decorators import login_required
@@ -7,6 +8,7 @@ from django.db import transaction
 from django.shortcuts import render, redirect
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods
+from .sessions import active_sessions, record_login
 from .models import Profile, PersonalTask
 from django.shortcuts import get_object_or_404
 
@@ -16,10 +18,19 @@ from django.shortcuts import get_object_or_404
 @require_http_methods(["GET","POST"])
 def account(request):
     profile, _ = Profile.objects.get_or_create(user=request.user)
+    record_login(None, request, request.user)
     password_form = PasswordChangeForm(request.user)
     error = ""
     if request.method == "POST":
         action = request.POST.get("action")
+        if action == "revoke_session":
+            record = get_object_or_404(active_sessions(request.user),pk=request.POST.get("record"))
+            if record.session_id == request.session.session_key:
+                from django.contrib.auth import logout
+                logout(request)
+                return redirect("/workspace/")
+            record.session.delete()
+            return redirect("/account/")
         if action == "export":
             result = JsonResponse({"username":request.user.username,"name":request.user.first_name,
                                    "email":request.user.email,"designation":profile.designation,
@@ -62,4 +73,4 @@ def account(request):
                     profile.designation,profile.bio,profile.timezone = role,bio,zone
                     profile.save()
                 return redirect("/account/?saved=1")
-    return render(request,"account.html",{"personal":PersonalTask.objects.filter(owner=request.user).order_by("done","-pk"),"profile":profile,"password_form":password_form,"error":error})
+    return render(request,"account.html",{"mail_enabled":settings.MAIL_ENABLED,"sessions":active_sessions(request.user),"personal":PersonalTask.objects.filter(owner=request.user).order_by("done","-pk"),"profile":profile,"password_form":password_form,"error":error})

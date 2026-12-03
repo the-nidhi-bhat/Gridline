@@ -19,3 +19,7 @@ Use a development database locally. Run migrations explicitly against the intend
     vercel env run -e production -- .\.venv\Scripts\python manage.py migrate --noinput
 
 The local migration process uses its own signing key; it does not need to download the production signing secret. Deploy the linked project with the Vercel CLI. Do not share the production database with preview deployments. Hosted rollback requires reviewing migration compatibility. Backup restoration and production rollback drills remain pending.
+
+## Email verification and password recovery
+
+Configure GRIDLINE_SMTP_HOST, GRIDLINE_SMTP_USER, GRIDLINE_SMTP_PASSWORD and GRIDLINE_FROM_EMAIL on the private server. The implementation requires authenticated STARTTLS on port 587. Only configure an authorized free sender. Both routes remain disabled when configuration is incomplete. A password user can verify an address in Account and subsequently request recovery from the sign-in page. Confirmation links expire in 30 minutes.

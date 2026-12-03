@@ -8,6 +8,6 @@ def home(request):
 
 from teamwork.digest import scheduled_digest
 from teamwork.account import account
-from teamwork import google_auth
+from teamwork import google_auth, mail_auth
 
-urlpatterns = [path("jobs/overdue/",scheduled_digest),path("account/",account),path("auth/google/",google_auth.begin),path("auth/google/callback/",google_auth.callback,name="google_callback"),path('',home),path('app',home),path('workspace/',workspace)]
+urlpatterns = [path("auth/verify/",mail_auth.verify_start),path("auth/verify/<slug:token>/",mail_auth.verify_finish,name="verify_finish"),path("auth/recover/",mail_auth.recover),path("auth/reset/<uidb64>/<token>/",mail_auth.ResetConfirm.as_view(),name="recover_finish"),path("jobs/overdue/",scheduled_digest),path("account/",account),path("auth/google/",google_auth.begin),path("auth/google/callback/",google_auth.callback,name="google_callback"),path('',home),path('app',home),path('workspace/',workspace)]

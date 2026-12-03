@@ -30,3 +30,9 @@ Five synthetic identities in independent Microsoft Edge contexts completed the l
 Local regression tests also exercise password rotation invalidating other sessions, shared authentication throttling, private personal tasks, scoped export, invitation revocation, ownership transfer and idempotent overdue notices. The Vercel daily schedule requests midnight UTC (08:00 Singapore); actual trigger time and delivery on a scheduled run are unverified. The Google provider integration awaits owner-issued OAuth credentials. Google consent and live callback remain unverified.
 
 Remaining release gates include a production recovery drill, an independent security and accessibility assessment, email delivery and recovery, MFA, complete roles, identity-bound invitations, and substantial specialized modules from the full specification. Account registration currently permits creation of an independent workspace; joining someone else's workspace requires an invitation.
+
+## December 3 foundation checkpoint
+
+Invitations are bound to an existing recipient account. Previously issued invitations without a recipient must be reissued. Workspace owners can remove members and inspect recent access changes. Account settings support individual session revocation. Existing sessions created before the migration become listed when that session visits Account. The five-context Edge regression passed against isolated local data after the invitation change.
+
+Email verification and password recovery require an authenticated STARTTLS SMTP relay. The local in-memory mailbox test exercised the confirmation and reset flows, including rejection of reused links. Live email delivery and Google OAuth remain unverified.

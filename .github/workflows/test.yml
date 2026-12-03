@@ -15,3 +15,35 @@ jobs:
       - run: python manage.py migrate
       - run: python manage.py test teamwork.tests
       - run: node --check public/demo.js
+  postgres:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: gridline_ci
+          POSTGRES_PASSWORD: ci-ephemeral
+        ports:
+          - 5432:5432
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 4s --health-retries 12
+    env:
+      DJANGO_SETTINGS_MODULE: gridconfig.ci_postgres
+      PGPASSWORD: ci-ephemeral
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -r requirements.txt
+      - run: python manage.py migrate --noinput
+      - run: python manage.py test teamwork.tests teamwork.postgres_checks
+      - name: Restore synthetic workspace into a second database
+        env:
+          DB_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          python manage.py shell -c "from teamwork.models import Workspace,Task; from django.contrib.auth.models import User; u=User.objects.create_user('restore-fixture'); w=Workspace.objects.create(name='Recovery drill',owner=u); Task.objects.create(workspace=w,owner=u,reviewer=u,title='Restore verification',due='2027-01-01')"
+          docker exec "$DB_CONTAINER" pg_dump -U postgres -Fc gridline_ci > "$RUNNER_TEMP/gridline.dump"
+          docker exec "$DB_CONTAINER" createdb -U postgres gridline_restored
+          docker exec -i "$DB_CONTAINER" pg_restore --exit-on-error -U postgres -d gridline_restored < "$RUNNER_TEMP/gridline.dump"
+          expected=$(docker exec "$DB_CONTAINER" psql -U postgres -d gridline_restored -Atc "select count(*) from teamwork_task t join teamwork_workspace w on w.id=t.workspace_id join auth_user u on u.id=w.owner_id where t.title='Restore verification' and w.name='Recovery drill' and u.username='restore-fixture'")
+          test "$expected" = 1

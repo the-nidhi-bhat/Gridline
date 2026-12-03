@@ -12,7 +12,8 @@ class CollaborationTest(TestCase):
             self.assertEqual(post(client,'register',username=f'user{index}',password='Sample-passphrase-4317').status_code,302)
         post(owner,'create',name='Launch')
         for client in (lead,member,peer):
-            token = post(owner,'invite').context['token']
+            token = post(owner,'invite',recipient=f'user{clients.index(client)}').context['token']
+            self.assertEqual(post(outsider,'join',token=token).status_code,404)
             self.assertEqual(post(client,'join',token=token).status_code,302)
             self.assertEqual(post(outsider,'join',token=token).status_code,404)
         for uid in (3,4):
@@ -95,7 +96,7 @@ class AccountTests(TestCase):
         for user in [a,b]:
             Membership.objects.create(workspace=ws,user=user)
         self.client.force_login(a)
-        self.client.post("/workspace/",{"action":"invite"})
+        self.client.post("/workspace/",{"action":"invite","recipient":b.username})
         invite = Invite.objects.get()
         self.client.post("/workspace/",{"action":"revoke","invite":invite.pk})
         invite.refresh_from_db()
@@ -108,3 +109,59 @@ class AccountTests(TestCase):
         PersonalTask.objects.create(owner=a,title="Only A")
         exported = self.client.post("/account/",{"action":"export"}).json()
         self.assertEqual(exported["personal_tasks"],[{"title":"Only A","done":False}])
+    def test_session_revocation_is_scoped(self):
+        from .models import AccountSession
+        user = User.objects.create_user("member")
+        other = User.objects.create_user("stranger")
+        device = Client()
+        device.force_login(user)
+        device_record = AccountSession.objects.get(user=user)
+        self.client.force_login(other)
+        response = self.client.post("/account/",{"action":"revoke_session","record":device_record.pk})
+        self.assertEqual(response.status_code,404)
+        self.client.force_login(user)
+        self.client.post("/account/",{"action":"revoke_session","record":device_record.pk})
+        self.assertEqual(device.get("/account/").status_code,302)
+        self.assertEqual(self.client.get("/account/").status_code,200)
+
+    def test_removed_member_loses_access_with_active_session(self):
+        from .models import Membership, AccessEvent
+        owner = User.objects.create_user("lead")
+        member = User.objects.create_user("member")
+        ws = Workspace.objects.create(name="Restricted",owner=owner)
+        for u in [owner,member]:
+            Membership.objects.create(workspace=ws,user=u)
+        self.client.force_login(owner)
+        other = Client()
+        other.force_login(member)
+        self.client.post("/workspace/",{"action":"remove","member":member.pk,"confirmation":"member"})
+        self.assertNotContains(other.get("/workspace/"),"Restricted")
+        self.assertEqual(other.post("/workspace/",{"action":"assign"}).status_code,403)
+        self.assertTrue(AccessEvent.objects.filter(workspace=ws,subject=member,action="Member removed").exists())
+from django.test import override_settings
+
+@override_settings(MAIL_ENABLED=True, EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",DEFAULT_FROM_EMAIL="test@example.invalid")
+class EmailSecurityTests(TestCase):
+    def test_confirm_and_recover(self):
+        from django.core import mail
+        from urllib.parse import urlsplit
+        from .models import RecoveryAddress
+        user = User.objects.create_user("reset-member",password="Original-secure-492")
+        self.client.force_login(user)
+        form = {"email":"test@example.invalid","password":"Original-secure-492"}
+        self.assertEqual(self.client.post("/auth/verify/",form).status_code,200)
+        link = urlsplit(mail.outbox[-1].body.splitlines()[-1]).path
+        self.client.get(link)
+        self.assertFalse(RecoveryAddress.objects.exists())
+        self.client.post(link)
+        self.assertEqual(RecoveryAddress.objects.get().user,user)
+        self.assertEqual(self.client.post(link).status_code,400)
+        self.client.logout()
+        self.client.post("/auth/recover/",{"email":form["email"]})
+        reset = urlsplit(mail.outbox[-1].body.splitlines()[-1]).path
+        clean = self.client.get(reset).url
+        response = self.client.post(clean,{"new_password1":"Updated-secure-839","new_password2":"Updated-secure-839"})
+        self.assertEqual(response.status_code,302)
+        user.refresh_from_db()
+        self.assertTrue(user.check_password("Updated-secure-839"))
+        self.assertNotEqual(self.client.get(reset).status_code,302)
